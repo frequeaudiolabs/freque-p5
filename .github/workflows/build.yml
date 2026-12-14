@@ -1,0 +1,21 @@
+name: build
+on: { workflow_dispatch: {}, push: { branches: [main] } }
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 設定
+        run: cmake -S . -B build -G Xcode -DCMAKE_BUILD_TYPE=Release -DP5_BUILD_TESTS=OFF -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=10.13
+      - name: ビルド（VST3 と AU）
+        run: cmake --build build --config Release --target Prophet5Mini_VST3 Prophet5Mini_AU
+      - name: まとめる
+        run: |
+          mkdir -p out
+          cp -R "build/Prophet5Mini_artefacts/Release/VST3/Prophet-5 mini.vst3" out/
+          cp -R "build/Prophet5Mini_artefacts/Release/AU/Prophet-5 mini.component" out/
+          codesign --force --deep --sign - "out/Prophet-5 mini.vst3"
+          codesign --force --deep --sign - "out/Prophet-5 mini.component"
+          cd out && zip -qr ../Prophet-5-mini-mac.zip .
+      - uses: actions/upload-artifact@v4
+        with: { name: Prophet-5-mini-mac, path: Prophet-5-mini-mac.zip }

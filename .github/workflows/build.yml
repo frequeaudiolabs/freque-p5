@@ -1,7 +1,12 @@
 # GitHubの「Actions」でMac用（Apple Silicon と Intel の両方に対応）の VST3 と AU を自動で作る。
 # Apple Developer の登録（有料）をして「Secrets」を入れたときだけ、署名と公証も自動でやる。
 name: build
-on: { workflow_dispatch: {}, push: { branches: [main] } }
+on:
+  workflow_dispatch: {}
+  release:
+    types: [published]       # GitHubで「Release」を公開したときに自動で動く
+permissions:
+  contents: write            # Releaseにファイルを載せるため
 jobs:
   mac:
     runs-on: macos-latest
@@ -55,6 +60,16 @@ jobs:
             xcrun stapler staple "$f"
           done
       - name: zipにする
-        run: cd out && zip -qr ../Freque-p5-mac.zip .
+        run: |
+          TAG="${{ github.event.release.tag_name }}"
+          NAME="Freque-p5-${TAG:-test}-mac.zip"
+          cp LICENSE NOTICE.md out/
+          cd out && zip -qr "../$NAME" . && cd ..
+          echo "ZIPNAME=$NAME" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v4
-        with: { name: Freque-p5-mac, path: Freque-p5-mac.zip }
+        with: { name: Freque-p5-mac, path: "${{ env.ZIPNAME }}" }
+      - name: Releaseにファイルを載せる
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "${{ github.event.release.tag_name }}" "$ZIPNAME" --clobber

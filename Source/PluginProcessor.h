@@ -9,7 +9,7 @@ class P5Processor : public juce::AudioProcessor {
 public:
     P5Processor();
     ~P5Processor() override;
-    const juce::String getName() const override { return "Prophet-5 mini"; }
+    const juce::String getName() const override { return "Freque-p5"; }
     void prepareToPlay(double sampleRate, int samplesPerBlock) override;
     void releaseResources() override {}
     void processBlock(juce::AudioBuffer<float>&, juce::MidiBuffer&) override;

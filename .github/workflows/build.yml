@@ -1,3 +1,5 @@
+# GitHubの「Actions」でMac用（Apple Silicon と Intel の両方に対応）の VST3 と AU を自動で作る。
+# Apple Developer の登録（有料）をして「Secrets」を入れたときだけ、署名と公証も自動でやる。
 name: build
 on: { workflow_dispatch: {}, push: { branches: [main] } }
 jobs:
@@ -11,16 +13,21 @@ jobs:
         run: cmake -S . -B build -G Xcode -DCMAKE_BUILD_TYPE=Release -DP5_BUILD_TESTS=OFF -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=10.13
       - name: ビルド（VST3 と AU）
         run: cmake --build build --config Release --target Prophet5Mini_VST3 Prophet5Mini_AU
-      - name: まとめる
+      - name: まとめる（名前は自動で探す）
         run: |
+          echo "---- できたファイルの一覧 ----"
+          find build/Prophet5Mini_artefacts -maxdepth 3 \( -name "*.vst3" -o -name "*.component" \) -print
           mkdir -p out
-          cp -R "build/Prophet5Mini_artefacts/Release/VST3/Freque-p5.vst3" out/
-          cp -R "build/Prophet5Mini_artefacts/Release/AU/Freque-p5.component" out/
+          VST3=$(find build/Prophet5Mini_artefacts -maxdepth 3 -name "*.vst3" | head -1)
+          AU=$(find build/Prophet5Mini_artefacts -maxdepth 3 -name "*.component" | head -1)
+          echo "VST3: $VST3"; echo "AU: $AU"
+          test -n "$VST3" && test -n "$AU"
+          cp -R "$VST3" out/
+          cp -R "$AU" out/
       - name: 簡易署名（Apple Developer の登録がないとき）
         if: env.HAVE_CERT != 'true'
         run: |
-          codesign --force --deep --sign - "out/Freque-p5.vst3"
-          codesign --force --deep --sign - "out/Freque-p5.component"
+          for f in out/*.vst3 out/*.component; do codesign --force --deep --sign - "$f"; done
       - name: 署名と公証（Apple Developer の登録があるときだけ）
         if: env.HAVE_CERT == 'true'
         env:
@@ -41,16 +48,12 @@ jobs:
           security list-keychains -d user -s "$KC" login.keychain
           ID=$(security find-identity -v -p codesigning "$KC" | grep "Developer ID Application" | head -1 | sed -E 's/.*"(.*)".*/\1/')
           echo "署名に使う名前: $ID"
-          for f in out/Freque-p5.vst3 out/Freque-p5.component; do
+          for f in out/*.vst3 out/*.component; do
             codesign --force --deep --options runtime --timestamp --sign "$ID" "$f"
+            ditto -c -k --keepParent "$f" "$RUNNER_TEMP/notarize.zip"
+            xcrun notarytool submit "$RUNNER_TEMP/notarize.zip" --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_PASSWORD" --wait
+            xcrun stapler staple "$f"
           done
-          ditto -c -k --keepParent out/Freque-p5.vst3 "$RUNNER_TEMP/v.zip"
-          ditto -c -k --keepParent out/Freque-p5.component "$RUNNER_TEMP/c.zip"
-          for z in v.zip c.zip; do
-            xcrun notarytool submit "$RUNNER_TEMP/$z" --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_PASSWORD" --wait
-          done
-          xcrun stapler staple out/Freque-p5.vst3
-          xcrun stapler staple out/Freque-p5.component
       - name: zipにする
         run: cd out && zip -qr ../Freque-p5-mac.zip .
       - uses: actions/upload-artifact@v4

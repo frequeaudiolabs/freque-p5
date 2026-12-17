@@ -61,7 +61,11 @@ P5Editor::P5Editor(P5Processor& p) : AudioProcessorEditor(&p), proc(p) {
     };
     proc.onPatchChanged = [this] { refreshName(); };
     refreshBank(); refreshName();
-    setSize(4 * (4 * kCell + 2 * kPad + 8) + 24, 770);
+    // 高さは、グループを並べた結果にぴったり合わせる（余白があると、DAW の再生ボタンなどを隠してしまうため）
+    const int width = 4 * (4 * kCell + 2 * kPad + 8) + 24;
+    int hx = 10, hy = kTop + 12, hrow = 0; const int W = width - 20;
+    for (auto& g : groups) { if (hx + g->w > 10 + W) { hx = 10; hy += hrow + 8; hrow = 0; } hx += g->w + 8; hrow = std::max(hrow, g->h); }
+    setSize(width, hy + hrow + 10);
 }
 P5Editor::~P5Editor() { proc.onPatchChanged = nullptr; setLookAndFeel(nullptr); }
 void P5Editor::refreshBank() {

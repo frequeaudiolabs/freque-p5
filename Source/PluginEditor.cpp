@@ -1,4 +1,7 @@
 #include "PluginEditor.h"
+// 日本語の文字列は、必ず U8("…") で包む（包まないと JUCE が UTF-8 として読まず、文字化けする）
+static inline juce::String U8(const char* s) { return juce::String::fromUTF8(s); }
+
 namespace { constexpr int kCell = 66, kKnobH = 80, kToggleH = 26, kComboH = 50, kPad = 10, kHead = 22, kCols = 4, kTop = 64; }
 
 P5Editor::P5Editor(P5Processor& p) : AudioProcessorEditor(&p), proc(p) {
@@ -38,25 +41,25 @@ P5Editor::P5Editor(P5Processor& p) : AudioProcessorEditor(&p), proc(p) {
     eightA = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(proc.apvts, "POLY8", eight);
     masterA = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(proc.apvts, "MASTER", master);
     status.setFont(juce::FontOptions(11.f)); status.setColour(juce::Label::textColourId, juce::Colours::grey);
-    if (proc.slotIndex() < 0) status.setText("同時に立ち上げられる数(16)をこえています。このプラグインは音が出ません。", juce::dontSendNotification);
+    if (proc.slotIndex() < 0) status.setText(U8("同時に立ち上げられる数(16)をこえています。このプラグインは音が出ません。"), juce::dontSendNotification);
     bankBox.onChange = [this] { choose(bankBox.getSelectedItemIndex()); };
     prev.onClick = [this] { if (!proc.bank.empty()) choose((proc.bankIndex + (int) proc.bank.size() - 1) % (int) proc.bank.size()); };
     next.onClick = [this] { if (!proc.bank.empty()) choose((proc.bankIndex + 1) % (int) proc.bank.size()); };
     load.onClick = [this] {
-        chooser = std::make_unique<juce::FileChooser>("Prophet-5 の .syx を選ぶ", juce::File(), "*.syx");
+        chooser = std::make_unique<juce::FileChooser>(U8("Prophet-5 の .syx を選ぶ"), juce::File(), "*.syx");
         chooser->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [this](const juce::FileChooser& fc) {
             auto f = fc.getResult(); if (!f.existsAsFile()) return;
             const int n = proc.loadSyx(f);
-            if (!n) { status.setText("音色が見つかりませんでした（Prophet-5 Rev4 のsyxを選んでください）", juce::dontSendNotification); return; }
-            refreshBank(); status.setText(juce::String(n) + " 音を読み込みました", juce::dontSendNotification); choose(0);
+            if (!n) { status.setText(U8("音色が見つかりませんでした（Prophet-5 Rev4 のsyxを選んでください）"), juce::dontSendNotification); return; }
+            refreshBank(); status.setText(juce::String(n) + U8(" 音を読み込みました"), juce::dontSendNotification); choose(0);
         });
     };
     save.onClick = [this] {
-        chooser = std::make_unique<juce::FileChooser>("いまの音を .syx で保存", juce::File(proc.currentName() + ".syx"), "*.syx");
+        chooser = std::make_unique<juce::FileChooser>(U8("いまの音を .syx で保存"), juce::File(proc.currentName() + ".syx"), "*.syx");
         chooser->launchAsync(juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::warnAboutOverwriting, [this](const juce::FileChooser& fc) {
             auto f = fc.getResult(); if (f == juce::File()) return;
             const int i = juce::jmax(0, proc.bankIndex); auto bytes = p5::encode(proc.currentPatch(), (uint8_t) ((i / 40) % 5), (uint8_t) (i % 40));
-            f.withFileExtension("syx").replaceWithData(bytes.data(), bytes.size()); status.setText("保存しました", juce::dontSendNotification);
+            f.withFileExtension("syx").replaceWithData(bytes.data(), bytes.size()); status.setText(U8("保存しました"), juce::dontSendNotification);
         });
     };
     proc.onPatchChanged = [this] { refreshName(); };
